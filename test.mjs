@@ -37,7 +37,7 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     if (q.url.startsWith('/file/')) return r.end('JPG');
     if (m === 'getUpdates') return ok(up.filter(x => x.update_id >= b.offset));
     if (m === 'setChatMenuButton') { menu = b.menu_button.web_app.url; return ok(true); }
-    if (m === 'setMyDescription') return ok(true);
+    if (m === 'setMyDescription' || m === 'getMe') return ok(true);
     if (m === 'getFile') return ok({ file_path: 'x.jpg' });
     if (m === 'getChatAdministrators') return ok([{ status: 'administrator', user: { id: 5 } }, { status: 'creator', user: { id: 7 } }]);
     if (m === 'sendChatAction') return started ? ok(true) : bad(403);

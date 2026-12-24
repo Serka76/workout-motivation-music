@@ -92,6 +92,7 @@ async function scan(only) {
 
 // `node sync.mjs setup <page address>`: the app button and the greeting in the bot's chat
 async function setup(url) {
+  console.log('Main Mini App:', (await call('getMe')).has_main_web_app);
   await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Mixes', web_app: { url } } });
   await call('setMyDescription', { description: 'DJ mixes for training and active life. Press Start, then tap Mixes next to the message field to choose a mix.' });
 }
