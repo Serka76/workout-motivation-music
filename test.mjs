@@ -30,14 +30,18 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     { update_id: 12, channel_post: { message_id: 98, chat: { id: -2, username: 'other' }, date: 99, audio: A('Workout Motivation vol.99') } },
     { update_id: 13, edited_channel_post: { message_id: 96, chat, date: 99, audio: A('Workout Motivation vol.48 (Deep Edition)') } },
     { update_id: 14, message_reaction_count: { chat, message_id: 90, date: 99, reactions: [{ type: { type: 'emoji', emoji: '🔥' }, total_count: 3 }, { type: { type: 'emoji', emoji: '👎' }, total_count: 5 }, { type: { type: 'paid' }, total_count: 1 }] } }];
-  let limited = false, deleted = 0, started = false, menu;
+  let limited = false, deleted = 0, started = false, menu, rights = false, pinned; const sent = [];
   const api = http.createServer(async (q, r) => {
     let b = ''; for await (const c of q) b += c; b = JSON.parse(b || '{}'); const m = q.url.split('/').pop();
     const ok = result => r.end(JSON.stringify({ ok: true, result })), bad = (error_code, x) => r.end(JSON.stringify({ ok: false, error_code, description: 'no', ...x }));
     if (q.url.startsWith('/file/')) return r.end('JPG');
     if (m === 'getUpdates') return ok(up.filter(x => x.update_id >= b.offset));
     if (m === 'setChatMenuButton') { menu = b.menu_button.web_app.url; return ok(true); }
-    if (m === 'setMyDescription' || m === 'getMe') return ok(true);
+    if (m === 'setMyDescription' ) return ok(true);
+    if (m === 'getMe') return ok({ id: 1, username: 'TestBot' });
+    if (m === 'getChatMember') return ok({ can_post_messages: rights, can_edit_messages: rights });
+    if (m === 'sendMessage') { sent.push(b); return ok({ message_id: 500 }); }
+    if (m === 'pinChatMessage') { pinned = b.message_id; return ok(true); }
     if (m === 'getFile') return ok({ file_path: 'x.jpg' });
     if (m === 'getChatAdministrators') return ok([{ status: 'administrator', user: { id: 5 } }, { status: 'creator', user: { id: 7 } }]);
     if (m === 'sendChatAction') return started ? ok(true) : bad(403);
@@ -54,6 +58,9 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
   const run = (...a) => new Promise(r => { let o = ''; const p = spawn('node', ['sync.mjs', ...a], { env }); p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', c => r([c, o])); });
   const list = () => JSON.parse(fs.readFileSync(D + '/public/mixes.json')).map(m => [m.s, m.n, m.post]);
   assert.equal((await run('setup', 'https://x.test/'))[0], 0); assert.equal(menu, 'https://x.test/');
+  assert.match((await run('announce'))[1], /needs more rights/); assert.equal(sent.length, 0); rights = true;
+  for (let i = 0; i < 2; i++) assert.equal((await run('announce'))[0], 0); // a second run does not post again
+  assert.equal(sent.length, 1); assert.equal(pinned, 500); assert.equal(sent[0].reply_markup.inline_keyboard[0][0].url, 'https://t.me/TestBot?startapp');
   assert.match((await run('scan'))[1], /press Start/); started = true;
   const [c, out] = await run('scan'); assert.equal(c, 0, out); assert.equal(deleted, 3); assert.ok(!out.includes('secret'));
   assert.deepEqual(list(), [['deep', 1, 2], ['rap', 1, undefined], ['classic', 2, 90]]);

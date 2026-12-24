@@ -97,6 +97,25 @@ async function setup(url) {
   await call('setMyDescription', { description: 'DJ mixes for training and active life. Press Start, then tap Mixes next to the message field to choose a mix.' });
 }
 
-try { await (process.argv[2] === 'setup' ? setup(process.argv[3]) : process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
+// `node sync.mjs announce`: one post about the app, with a button, pinned in the channel
+async function announce() {
+  if (state.announced) { console.log(`Already published: post ${state.announced}`); return; }
+  const bot = await call('getMe'), me = await call('getChatMember', { chat_id: CHANNEL, user_id: bot.id });
+  if (!me.can_post_messages || !me.can_edit_messages) throw new Error(`The bot needs more rights in the channel. Post messages: ${!!me.can_post_messages}, edit messages: ${!!me.can_edit_messages}`);
+  const m = await call('sendMessage', {
+    chat_id: CHANNEL, parse_mode: 'HTML', disable_notification: true,
+    text: `<b>All Workout Motivation mixes in one app</b>
+
+DJ mixes for training and active life. Find a mix by edition, save your favorites and check the top rated.
+
+Tap a mix and it plays here in Telegram. Like it? Leave a reaction, reactions make the rating.`,
+    reply_markup: { inline_keyboard: [[{ text: 'Open the app', url: `https://t.me/${bot.username}?startapp` }]] },
+  });
+  state.announced = m.message_id; save();
+  await call('pinChatMessage', { chat_id: CHANNEL, message_id: m.message_id, disable_notification: true });
+  console.log(`Published and pinned: post ${m.message_id}`);
+}
+
+try { await (process.argv[2] === 'announce' ? announce() : process.argv[2] === 'setup' ? setup(process.argv[3]) : process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
 catch (e) { report(e); process.exit(1); }
 console.log(`Mixes: ${mixes.length}, with a link to their post: ${mixes.filter(m => m.post).length}`);
