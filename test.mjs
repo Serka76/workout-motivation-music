@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert'; import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os';
-import { spawn } from 'node:child_process'; import { parseTitle, put } from './catalog.mjs';
+import { spawn } from 'node:child_process'; import { parseTitle, put, mixFrom } from './catalog.mjs';
 const id = t => { const p = parseTitle(t); return p && `${p.s} ${p.n}`; };
 test('names from the channel', () => {
   for (const [t, want] of [['Workout Motivation vol.46 (Deep Edition)', 'deep 46'], ['Workout Motivation vol.32 (#GHouse Edition)', 'ghouse 32'],
@@ -14,6 +14,11 @@ test('one entry per mix, newest post wins', () => {
   const a = put([{ s: 'deep', n: 1, post: 230 }], { s: 'deep', n: 1, post: 77 }); assert.equal(a[0].post, 230);
   assert.deepEqual(put(a, { s: 'deep', n: 1, post: 400 }).map(m => m.post), [400]);
   assert.deepEqual(put([{ s: 'deep', n: 9, post: 5 }], { s: 'deep', n: 10, post: 5 }).map(m => m.n), [10]); // renamed post
+});
+test('a mix sent as a file keeps the known length', () => {
+  const m = mixFrom({ document: { mime_type: 'audio/mpeg', file_name: 'Workout_Motivation_vol.15_(#GHouse_Edition).mp3' } }, 32, 9);
+  assert.deepEqual(put([{ s: 'ghouse', n: 15, min: 87 }], m), [{ s: 'ghouse', n: 15, post: 32, date: 9, min: 87 }]);
+  assert.equal(mixFrom({ document: { mime_type: 'image/png', file_name: 'Workout Motivation vol.1.png' } }, 5, 9), null);
 });
 test('scan, new post, edit and a run that did not save, against a fake Telegram', async t => {
   const chat = { id: -1, username: 'WorkoutMotivationMusic' }, A = title => ({ title, duration: 4000, thumbnail: { file_id: 'pic' } });

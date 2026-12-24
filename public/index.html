@@ -64,7 +64,7 @@ function setFav(k){F.delete(k)||F.add(k);const v=[...F].join(',');store(v);if(tg
 const ICON={fav:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-5-6 5z"/></svg>',like:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.5 3.5 9.2A4.7 4.7 0 0 1 12 6.5a4.7 4.7 0 0 1 8.5 2.7c0 6.3-8.5 11.3-8.5 11.3z"/></svg>'};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const title=m=>esc(`Workout Motivation vol.${m.n}`+(m.s==='classic'?'':` (${E[m.s]})`));
-const dur=m=>(m.min>=60?Math.floor(m.min/60)+' h ':'')+(m.min%60?m.min%60+' min':'');
+const dur=m=>!m.min?'':(m.min>=60?Math.floor(m.min/60)+' h ':'')+(m.min%60?m.min%60+' min':'');
 const of=s=>A.filter(m=>m.s===s).sort((a,b)=>b.n-a.n);
 const img=(m,x='loading="lazy"')=>`<img src="covers/${encodeURIComponent(m.s+'-'+m.n)}.jpg" alt="" ${x}>`;
 const link=(m,c,t)=>`<a class="${c}" href="${m.post?CH+'/'+ +m.post:CH}" target="_blank" rel="noopener">${t}</a>`;

@@ -1,4 +1,5 @@
-// Runs once and exits. `node sync.mjs` takes new channel posts, `node sync.mjs scan` reads the old ones.
+// Runs once and exits. `node sync.mjs` takes new channel posts, `node sync.mjs scan` reads the old ones,
+// `node sync.mjs scan 32` reads one post.
 // BOT_TOKEN comes from the environment, the channel address from the CH line of public/index.html.
 import fs from 'node:fs';
 import { mixFrom, put, likes } from './catalog.mjs';
@@ -43,9 +44,9 @@ const report = e => console.error(String(e.message).replaceAll(TOKEN, '***'));
 
 async function take(msg, post, date) {
   const mix = mixFrom(msg, post, date);
-  if (!mix) { if (msg.audio) console.log(`Post ${post}: audio without a recognisable name`); return; }
+  if (!mix) { if (msg.audio || msg.document) console.log(`Post ${post}: a file without a recognisable name`); return; }
   mixes = put(mixes, mix);
-  await picture(msg.audio.thumbnail, `${mix.s}-${mix.n}`);
+  await picture((msg.audio || msg.document).thumbnail, `${mix.s}-${mix.n}`);
 }
 
 const inChannel = chat => '@' + chat.username?.toLowerCase() === CHANNEL.toLowerCase();
@@ -70,12 +71,12 @@ async function fresh() {
 }
 
 // A bot cannot read old posts. Each one is forwarded to the channel owner, read, and the copy is deleted.
-async function scan() {
+async function scan(only) {
   const owner = (await call('getChatAdministrators', { chat_id: CHANNEL })).find(a => a.status === 'creator')?.user.id;
   try { await call('sendChatAction', { chat_id: owner, action: 'typing' }); }
   catch { console.error('The channel owner has to open the bot and press Start first.'); process.exit(1); }
   let missed = 0, unread = 0;
-  for (let id = 1; missed < 80; id++) { // 80 empty numbers in a row: past the last post
+  for (let id = only || 1; missed < 80 && (!only || id === only); id++) { // 80 empty numbers in a row: past the last post
     let m;
     try { m = await call('forwardMessage', { chat_id: owner, from_chat_id: CHANNEL, message_id: id, disable_notification: true }); }
     catch (e) { if (e.code !== 400) { save(); throw e; } missed++; unread++; continue; }
@@ -88,6 +89,6 @@ async function scan() {
   console.log(`Posts not readable: ${unread}`);
 }
 
-try { await (process.argv[2] === 'scan' ? scan() : fresh()); }
+try { await (process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
 catch (e) { report(e); process.exit(1); }
 console.log(`Mixes: ${mixes.length}, with a link to their post: ${mixes.filter(m => m.post).length}`);

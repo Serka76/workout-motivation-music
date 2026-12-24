@@ -18,10 +18,11 @@ export function parseTitle(raw) {
 }
 
 export function mixFrom(msg, post, date) {
-  const a = msg?.audio;
+  // a mix can also be sent as a plain file, Telegram then gives no duration
+  const a = msg?.audio || (/^audio\//.test(msg?.document?.mime_type) && msg.document);
   if (!a) return null;
   const p = parseTitle(a.title) || parseTitle(a.file_name) || parseTitle(msg.caption);
-  return p && { ...p, min: Math.max(1, Math.round((a.duration || 0) / 60)), post, date };
+  return p && { ...p, ...(a.duration && { min: Math.max(1, Math.round(a.duration / 60)) }), post, date };
 }
 
 // One entry per edition and number. The newest post of the same mix wins.
@@ -30,6 +31,7 @@ export function put(mixes, mix) {
   const i = rest.findIndex(m => m.s === mix.s && m.n === mix.n);
   if (i < 0) return [...rest, mix];
   if (rest[i].post === mix.post && rest[i].likes) mix = { ...mix, likes: rest[i].likes };
+  if (!mix.min && rest[i].min) mix = { ...mix, min: rest[i].min };
   if ((rest[i].post || 0) <= mix.post) rest[i] = mix;
   return rest;
 }
