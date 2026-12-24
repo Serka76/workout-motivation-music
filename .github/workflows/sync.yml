@@ -22,6 +22,11 @@ jobs:
           [ -n "$BOT_TOKEN" ] || { echo "BOT_TOKEN is not set yet"; exit 0; }
           node sync.mjs ${{ (inputs.scan || inputs.post) && 'scan' || '' }} ${POST:+"$POST"}
         env: { BOT_TOKEN: '${{ secrets.BOT_TOKEN }}', POST: '${{ inputs.post }}' }
+      - if: github.event_name == 'push'
+        run: |
+          [ -n "$BOT_TOKEN" ] || exit 0
+          node sync.mjs setup "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+        env: { BOT_TOKEN: '${{ secrets.BOT_TOKEN }}' }
       - id: save
         run: |
           git add -A public state.json 2>/dev/null || git add -A public

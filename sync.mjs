@@ -90,6 +90,12 @@ async function scan(only) {
   console.log(`Posts not readable: ${unread}`);
 }
 
-try { await (process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
+// `node sync.mjs setup <page address>`: the app button and the greeting in the bot's chat
+async function setup(url) {
+  await call('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Mixes', web_app: { url } } });
+  await call('setMyDescription', { description: 'DJ mixes for training and active life. Press Start, then tap Mixes next to the message field to choose a mix.' });
+}
+
+try { await (process.argv[2] === 'setup' ? setup(process.argv[3]) : process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
 catch (e) { report(e); process.exit(1); }
 console.log(`Mixes: ${mixes.length}, with a link to their post: ${mixes.filter(m => m.post).length}`);
