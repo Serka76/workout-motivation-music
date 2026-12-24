@@ -1,0 +1,93 @@
+// Runs once and exits. `node sync.mjs` takes new channel posts, `node sync.mjs scan` reads the old ones.
+// BOT_TOKEN comes from the environment, the channel address from the CH line of public/index.html.
+import fs from 'node:fs';
+import { mixFrom, put, likes } from './catalog.mjs';
+
+const API = process.env.TELEGRAM_API || 'https://api.telegram.org', DIR = process.env.DATA_DIR || '.';
+const TOKEN = process.env.BOT_TOKEN, PAUSE = +(process.env.SCAN_PAUSE_MS ?? 1100);
+const LIST = `${DIR}/public/mixes.json`, STATE = `${DIR}/state.json`, COVERS = `${DIR}/public/covers`;
+const CHANNEL = '@' + fs.readFileSync(new URL('public/index.html', import.meta.url), 'utf8').match(/CH='https:\/\/t\.me\/(\w+)'/)[1];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+if (!TOKEN) { console.error('BOT_TOKEN is not set'); process.exit(1); }
+
+let mixes = JSON.parse(fs.readFileSync(LIST, 'utf8'));
+const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : { offset: 0, saved: 0 };
+function save() {
+  fs.writeFileSync(LIST, '[\n' + mixes.map(m => JSON.stringify(m)).join(',\n') + '\n]\n');
+  fs.writeFileSync(STATE, JSON.stringify(state) + '\n');
+}
+
+async function call(method, params = {}) {
+  for (;;) {
+    const r = await fetch(`${API}/bot${TOKEN}/${method}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params), signal: AbortSignal.timeout(60_000),
+    });
+    const j = await r.json();
+    if (j.ok) return j.result;
+    if (j.error_code === 429) { await sleep((j.parameters?.retry_after ?? 5) * 1000); continue; }
+    throw Object.assign(new Error(`${method}: ${j.description}`), { code: j.error_code });
+  }
+}
+
+async function picture(file, name) {
+  const path = `${COVERS}/${name}.jpg`;
+  if (!file || !/^[\p{L}\p{N}-]+$/u.test(name) || fs.existsSync(path)) return;
+  try {
+    const { file_path } = await call('getFile', { file_id: file.file_id });
+    const r = await fetch(`${API}/file/bot${TOKEN}/${file_path}`, { signal: AbortSignal.timeout(60_000) });
+    if (r.ok) fs.writeFileSync(path, Buffer.from(await r.arrayBuffer()));
+  } catch (e) { report(e); } // the page has a stand-in, a missing cover must not lose the mix
+}
+const report = e => console.error(String(e.message).replaceAll(TOKEN, '***'));
+
+async function take(msg, post, date) {
+  const mix = mixFrom(msg, post, date);
+  if (!mix) { if (msg.audio) console.log(`Post ${post}: audio without a recognisable name`); return; }
+  mixes = put(mixes, mix);
+  await picture(msg.audio.thumbnail, `${mix.s}-${mix.n}`);
+}
+
+const inChannel = chat => '@' + chat.username?.toLowerCase() === CHANNEL.toLowerCase();
+
+// Telegram keeps updates for a day. The saved offset confirms them on the next run,
+// so a run that failed to save loses nothing.
+async function fresh() {
+  for (;;) {
+    const updates = await call('getUpdates', { offset: state.offset, timeout: 0, allowed_updates: ['channel_post', 'edited_channel_post', 'message_reaction_count'] });
+    for (const u of updates) {
+      const m = u.channel_post || u.edited_channel_post;
+      if (m && inChannel(m.chat)) await take(m, m.message_id, m.date);
+      const r = u.message_reaction_count, mix = r && inChannel(r.chat) && mixes.find(x => x.post === r.message_id);
+      if (mix) mix.likes = likes(r.reactions);
+      state.offset = u.update_id + 1;
+    }
+    if (updates.length < 100) break;
+  }
+  // GitHub stops a schedule in a repository with no activity for 60 days
+  if (Date.now() - state.saved > 30 * 864e5) state.saved = Date.now();
+  save();
+}
+
+// A bot cannot read old posts. Each one is forwarded to the channel owner, read, and the copy is deleted.
+async function scan() {
+  const owner = (await call('getChatAdministrators', { chat_id: CHANNEL })).find(a => a.status === 'creator')?.user.id;
+  try { await call('sendChatAction', { chat_id: owner, action: 'typing' }); }
+  catch { console.error('The channel owner has to open the bot and press Start first.'); process.exit(1); }
+  let missed = 0, unread = 0;
+  for (let id = 1; missed < 80; id++) { // 80 empty numbers in a row: past the last post
+    let m;
+    try { m = await call('forwardMessage', { chat_id: owner, from_chat_id: CHANNEL, message_id: id, disable_notification: true }); }
+    catch (e) { if (e.code !== 400) { save(); throw e; } missed++; unread++; continue; }
+    missed = 0;
+    try { await take(m, id, m.forward_origin?.date ?? 0); }
+    finally { await call('deleteMessage', { chat_id: owner, message_id: m.message_id }).catch(report); }
+    await sleep(PAUSE);
+  }
+  save();
+  console.log(`Posts not readable: ${unread}`);
+}
+
+try { await (process.argv[2] === 'scan' ? scan() : fresh()); }
+catch (e) { report(e); process.exit(1); }
+console.log(`Mixes: ${mixes.length}, with a link to their post: ${mixes.filter(m => m.post).length}`);

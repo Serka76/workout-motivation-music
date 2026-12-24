@@ -1,0 +1,38 @@
+name: Update mixes
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      scan: { description: 'Read all old channel posts', type: boolean, default: false }
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: mixes }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: github.event_name != 'push'
+        run: |
+          [ -n "$BOT_TOKEN" ] || { echo "BOT_TOKEN is not set yet"; exit 0; }
+          node sync.mjs ${{ inputs.scan && 'scan' || '' }}
+        env: { BOT_TOKEN: '${{ secrets.BOT_TOKEN }}' }
+      - id: save
+        run: |
+          git add -A public state.json 2>/dev/null || git add -A public
+          git diff --cached --quiet public || echo "changed=1" >> "$GITHUB_OUTPUT"
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update mixes"
+          git push
+      - if: steps.save.outputs.changed || github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: public }
+      - if: steps.save.outputs.changed || github.event_name != 'schedule'
+        id: pages
+        uses: actions/deploy-pages@v4
