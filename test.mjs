@@ -7,6 +7,7 @@ test('names from the channel', () => {
     ['Workout Motivation vol.0 (Special Mix Edition)', 'special 0'], ['Workout Motivation vol.17', 'classic 17'],
     ['Workout_Motivation_vol.18_(Alternative_Edition).mp3', 'alternative 18'], ['Workout Motivation vol.3 (Russian Dance Edition)', 'russian-dance 3'],
     ['Workout Motivation vol.2(#DubStep Edition) [Mixed by Sergey Sychev ]', 'dubstep 2'], ['Workout Motivation vol.01 (Russian Dance Edition)[Mixed by Sergey Sychev ](42Club Presents).mp3', 'russian-dance 1'],
+    ['Workout_Motivation_vol_15_#GHouse_EditionMixed_by_Sergey_Sychev.mp3', 'ghouse 15'],
     ['Some other song', null], [undefined, null]]) assert.equal(id(t), want, String(t));
   assert.equal(parseTitle('Workout Motivation vol.3 (Russian Dance Edition)').name, 'Russian Dance Edition');
 });

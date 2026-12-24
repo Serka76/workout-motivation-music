@@ -10,7 +10,8 @@ export function parseTitle(raw) {
   if (!/workout\s*motivation/i.test(t)) return null;
   const n = t.match(/vol\s*\.?\s*(\d+)/i) || t.match(/motivation\D*?(\d+)/i);
   if (!n) return null;
-  const ed = t.match(/\(\s*(.+?)\s*edition\s*\)/i)?.[1].replace(/\s+/g, ' ').slice(0, 40);
+  // brackets can be missing: "vol 15 #GHouse EditionMixed by ..."
+  const ed = (t.match(/\(\s*([^()]+?)\s*edition\s*\)/i) || t.match(/vol\s*\.?\s*\d+[\s(]*([^()]+?)\s*edition/i))?.[1].replace(/\s+/g, ' ').slice(0, 40);
   if (!ed) return { s: 'classic', n: +n[1] };
   for (const [re, s] of KNOWN) if (re.test(ed)) return { s, n: +n[1] };
   const s = ed.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); // an edition we have not met yet
