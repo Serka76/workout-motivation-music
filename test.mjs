@@ -32,7 +32,7 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     { update_id: 12, channel_post: { message_id: 98, chat: { id: -2, username: 'other' }, date: 99, audio: A('Workout Motivation vol.99') } },
     { update_id: 13, edited_channel_post: { message_id: 96, chat, date: 99, audio: A('Workout Motivation vol.48 (Deep Edition)') } },
     { update_id: 14, message_reaction_count: { chat, message_id: 90, date: 99, reactions: [{ type: { type: 'emoji', emoji: '🔥' }, total_count: 3 }, { type: { type: 'emoji', emoji: '👎' }, total_count: 5 }, { type: { type: 'paid' }, total_count: 1 }] } }];
-  let limited = false, deleted = 0, started = false, menu, rights = false, pinned; const sent = [];
+  let limited = false, deleted = 0, started = false, menu, rights = false, pinned, pins = [{ message_id: 3 }, { message_id: 5, is_automatic_forward: true }, { message_id: 7, is_automatic_forward: true }]; const sent = [];
   const api = http.createServer(async (q, r) => {
     let b = ''; for await (const c of q) b += c; b = JSON.parse(b || '{}'); const m = q.url.split('/').pop();
     const ok = result => r.end(JSON.stringify({ ok: true, result })), bad = (error_code, x) => r.end(JSON.stringify({ ok: false, error_code, description: 'no', ...x }));
@@ -40,6 +40,8 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     if (m === 'getUpdates') return ok(up.filter(x => x.update_id >= b.offset));
     if (m === 'setChatMenuButton') { menu = b.menu_button.web_app.url; return ok(true); }
     if (m === 'setMyDescription' ) return ok(true);
+    if (m === 'getChat') return ok(b.chat_id === -9 ? { pinned_message: pins.at(-1) } : { linked_chat_id: -9 });
+    if (m === 'unpinChatMessage') { assert.equal(b.chat_id, -9); pins = pins.filter(x => x.message_id !== b.message_id); return ok(true); }
     if (m === 'getMe') return ok({ id: 1, username: 'TestBot' });
     if (m === 'getChatMember') return ok({ can_post_messages: rights, can_edit_messages: rights });
     if (m === 'sendMessage') { sent.push(b); return ok({ message_id: 500 }); }
@@ -70,6 +72,7 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     fs.rmSync(D + '/state.json'); assert.equal((await run())[0], 0);
     assert.deepEqual(list().slice(3), [['deep', 48, 96]]);
   }
+  assert.deepEqual(pins, [{ message_id: 3 }]); // the pin made by a person stays
   assert.equal(JSON.parse(fs.readFileSync(D + '/state.json')).offset, 15);
   const liked = () => JSON.parse(fs.readFileSync(D + '/public/mixes.json')).find(m => m.post === 90).likes;
   assert.equal(liked(), 3); assert.equal((await run('scan'))[0], 0); assert.equal(liked(), 3); // a rescan keeps the rating

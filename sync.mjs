@@ -90,6 +90,19 @@ async function scan(only) {
   console.log(`Posts not readable: ${unread}`);
 }
 
+// Telegram pins every channel post in the comments chat. Only those automatic copies are unpinned:
+// the loop stops at the first pin that a person made.
+async function tidyChat() {
+  const chat_id = (await call('getChat', { chat_id: CHANNEL })).linked_chat_id;
+  if (!chat_id) return;
+  let n = 0, last, pin;
+  while ((pin = (await call('getChat', { chat_id })).pinned_message)?.is_automatic_forward && pin.message_id !== last && n < 300) {
+    await call('unpinChatMessage', { chat_id, message_id: last = pin.message_id });
+    n++; await sleep(PAUSE);
+  }
+  console.log(`Comments chat: unpinned ${n}, pin left: ${pin ? pin.is_automatic_forward ? 'automatic' : 'made by a person' : 'none'}`);
+}
+
 // `node sync.mjs setup <page address>`: the app button and the greeting in the bot's chat
 async function setup(url) {
   const v = fs.readFileSync(new URL('public/version.txt', import.meta.url), 'utf8').trim(); // a new address skips old copies
@@ -117,6 +130,6 @@ Tap a mix and it plays here in Telegram. Like it? Leave a reaction, reactions ma
   console.log(`Published and pinned: post ${m.message_id}`);
 }
 
-try { await (process.argv[2] === 'announce' ? announce() : process.argv[2] === 'setup' ? setup(process.argv[3]) : process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh()); }
+try { await (process.argv[2] === 'announce' ? announce() : process.argv[2] === 'setup' ? setup(process.argv[3]) : process.argv[2] === 'scan' ? scan(+process.argv[3]) : fresh().then(() => tidyChat().catch(report))); }
 catch (e) { report(e); process.exit(1); }
 console.log(`Mixes: ${mixes.length}, with a link to their post: ${mixes.filter(m => m.post).length}`);
