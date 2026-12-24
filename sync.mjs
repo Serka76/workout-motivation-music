@@ -81,6 +81,7 @@ async function scan(only) {
     try { m = await call('forwardMessage', { chat_id: owner, from_chat_id: CHANNEL, message_id: id, disable_notification: true }); }
     catch (e) { if (e.code !== 400) { save(); throw e; } missed++; unread++; continue; }
     missed = 0;
+    if (only) console.log(`Post ${id}:`, Object.keys(m).filter(k => !/^(message_id|from|chat|date|forward)/.test(k)).join(', '), m.audio?.title, m.audio?.file_name);
     try { await take(m, id, m.forward_origin?.date ?? 0); }
     finally { await call('deleteMessage', { chat_id: owner, message_id: m.message_id }).catch(report); }
     await sleep(PAUSE);
