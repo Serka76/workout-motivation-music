@@ -11,6 +11,8 @@ test('names from the channel', () => {
     ['Some other song', null], [undefined, null]]) assert.equal(id(t), want, String(t));
   assert.equal(parseTitle('Workout Motivation vol.3 (Russian Dance Edition)').name, 'Russian Dance Edition');
 });
+test('page and version.txt carry the same version', () =>
+  assert.ok(fs.readFileSync('public/index.html', 'utf8').includes(`const V='${fs.readFileSync('public/version.txt', 'utf8').trim()}';`)));
 test('one entry per mix, newest post wins', () => {
   const a = put([{ s: 'deep', n: 1, post: 230 }], { s: 'deep', n: 1, post: 77 }); assert.equal(a[0].post, 230);
   assert.deepEqual(put(a, { s: 'deep', n: 1, post: 400 }).map(m => m.post), [400]);
@@ -57,7 +59,7 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
   const env = { ...process.env, BOT_TOKEN: 'secret-token', TELEGRAM_API: `http://127.0.0.1:${api.address().port}`, DATA_DIR: D, SCAN_PAUSE_MS: '0', NO_PROXY: '*' };
   const run = (...a) => new Promise(r => { let o = ''; const p = spawn('node', ['sync.mjs', ...a], { env }); p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', c => r([c, o])); });
   const list = () => JSON.parse(fs.readFileSync(D + '/public/mixes.json')).map(m => [m.s, m.n, m.post]);
-  assert.equal((await run('setup', 'https://x.test/'))[0], 0); assert.equal(menu, 'https://x.test/');
+  assert.equal((await run('setup', 'https://x.test/'))[0], 0); assert.match(menu, /^https:\/\/x\.test\/\?v=\d+$/);
   assert.match((await run('announce'))[1], /needs more rights/); assert.equal(sent.length, 0); rights = true;
   for (let i = 0; i < 2; i++) assert.equal((await run('announce'))[0], 0); // a second run does not post again
   assert.equal(sent.length, 1); assert.equal(pinned, 500); assert.equal(sent[0].reply_markup.inline_keyboard[0][0].url, 'https://t.me/TestBot?startapp');

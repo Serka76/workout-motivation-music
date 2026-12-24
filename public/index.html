@@ -47,15 +47,19 @@ input::placeholder{color:#b5b5b5;opacity:1}
 .act button{min-width:44px;min-height:44px;padding:0 10px;display:flex;align-items:center;gap:6px;font-size:14px;color:#d0d0d0}
 .act button:active svg{transform:scale(.88)}.act svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .12s ease-out}
 .act [aria-pressed=true]{color:#ff4a3d}.act [aria-pressed=true] svg{fill:currentColor}
+#t{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:520px;margin:auto;padding:14px 16px;background:#fff;color:#000}#t a{text-decoration:underline;font-weight:700}#t small{display:block;margin-top:6px;color:#555}
+.ver{padding:24px 16px 0;font-size:13px;color:#9a9a9a}
 dialog{border:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:520px;background:#262626;color:#fff}
 dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{font-size:22px;margin-bottom:8px}dialog p{margin-bottom:18px}
 dialog a,dialog button{display:grid;place-items:center;min-height:50px;width:100%;font-weight:700}dialog a{background:#e1261c}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <dialog id="d" aria-labelledby="dt"></dialog>
+<div id="t" role="status" hidden></div>
 <main id="s"><p class="none">Loading mixes</p></main>
 <script>
-const S=document.getElementById('s'),D=document.getElementById('d');
+const V='6'; // app version, the same number goes to version.txt
+const T=document.getElementById('t'),S=document.getElementById('s'),D=document.getElementById('d');
 const CH='https://t.me/WorkoutMotivationMusic'; // channel address: change it only here, the bot reads this line too
 const E={deep:'Deep Edition',special:'Special Edition',ghouse:'#GHouse Edition',alternative:'Alternative Edition',classic:'Workout Motivation',rap:'Rap Edition',flex:'Flex Edition',trance:'Trance Edition','russian-dance':'Russian Dance Edition',dubstep:'#DubStep Edition',retro:'Retro Edition'};
 let A=[],ed='',q='',top0=0,tg=null,tab='';
@@ -81,10 +85,11 @@ function body(){
   return link(m,'lead',`${img(m,'')}<div><h2>${title(m)}</h2><b>Listen, ${dur(m)}</b></div>`)+Object.keys(E).filter(s=>of(s).length).map(s=>`<button class="sh" data-ed="${esc(s)}"><h2>${esc(E[s])}</h2><span>All ${of(s).length}</span></button><div class="row">${of(s).slice(0,8).map(card).join('')}</div>`).join('')}
 function draw(){
   S.innerHTML=ed?`<div class="in"><header><button class="back" aria-label="Back"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${esc(E[ed])}</h1></header><div class="grid">${of(ed).map(card).join('')}</div></div>`
-  :`<div class="in"><header><h1>Workout Motivation Music</h1></header><nav class="tabs" aria-label="Lists">${TABS.map(([k,t])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}>${t}</button>`).join('')}</nav><input id="q" type="search" enterkeyhint="search" placeholder="Search ${A.length} mixes" aria-label="Search mixes" autocomplete="off" value="${esc(q)}"><div id="b">${body()}</div></div>`;
+  :`<div class="in"><header><h1>Workout Motivation Music</h1></header><nav class="tabs" aria-label="Lists">${TABS.map(([k,t])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}>${t}</button>`).join('')}</nav><input id="q" type="search" enterkeyhint="search" placeholder="Search ${A.length} mixes" aria-label="Search mixes" autocomplete="off" value="${esc(q)}"><div id="b">${body()}</div><p class="ver">App version ${V}${tg?', in Telegram':''}</p></div>`;
   S.scrollTop=ed?0:top0;tg?.BackButton[ed?'show':'hide']()}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button'),a=e.target.closest('a');
+  if(a&&'plain'in a.dataset)return;
   if(b?.dataset.ed){top0=S.scrollTop;ed=b.dataset.ed;history.pushState({ed},'');draw()}
   else if(b?.matches('.back'))history.back();
   else if(b?.dataset.tab!=null){tab=b.dataset.tab;q='';top0=0;draw();document.querySelector('.tabs [aria-current]').focus({preventScroll:true})}
@@ -92,19 +97,28 @@ document.addEventListener('click',e=>{
   else if(b?.dataset.like){const m=A.find(m=>key(m)===b.dataset.like);D.innerHTML=`<h2 id="dt">Like this mix</h2><p>Add a reaction to ${title(m)} in the Telegram channel. Reactions there make the rating here, it updates within about 20 minutes.</p>${link(m,'','Open in Telegram')}<button data-x>Close</button>`;D.showModal()}
   else if(b&&'x'in b.dataset||e.target===D)D.close();
   if(a&&D.open)D.close();
-  if(a&&tg){e.preventDefault();tg.openTelegramLink(a.href);
-    // the post can open underneath the app: step aside if Telegram has not minimised it
-    setTimeout(()=>{if(tg.isActive!==false&&!document.hidden)tg.close()},700)}});
+  if(a&&tg){e.preventDefault();openPost(a.href)}});
+// Asks Telegram to open the post. It can open underneath the app, so the app steps aside.
+// Whatever fails is shown on the screen, with a plain link as the way out.
+function openPost(url){
+  let step='sent';say('Opening the mix in Telegram');
+  try{tg.openTelegramLink(url)}catch(x){step='error: '+(x.message||x)}
+  const here=()=>tg.isActive!==false&&!document.hidden;
+  setTimeout(()=>{if(here())try{tg.close()}catch(x){step+=', close: '+(x.message||x)}},700);
+  setTimeout(()=>{if(!here())return say('');say(`Telegram did not open the mix. <a href="${esc(url)}" data-plain>Open it here</a><small>App ${V}, ${esc(tg.platform)} ${esc(tg.version)}, ${esc(step)}</small>`)},2200)}
+function say(html){T.innerHTML=html;T.hidden=!html}
 addEventListener('popstate',e=>{ed=e.state?.ed||'';if(A.length)draw()});
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('b').innerHTML=body()}});
 // a mix without a cover keeps a plain dark square
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName==='IMG'&&!i.src.startsWith('data:'))i.src='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E'},true);
-function tgReady(){const w=window.Telegram?.WebApp;if(!w?.initData)return;tg=w;document.body.classList.add('tg');w.ready();w.expand();
+function tgReady(){const w=window.Telegram?.WebApp;if(!w||!w.initData&&w.platform==='unknown')return;tg=w;document.body.classList.add('tg');w.ready();w.expand();
   if(w.isVersionAtLeast('7.7'))w.disableVerticalSwipes();if(w.isVersionAtLeast('6.1')){w.setHeaderColor('#101010');w.setBackgroundColor('#101010')}
   w.BackButton.onClick(()=>history.back());if(ed)w.BackButton.show();
   // Telegram keeps favorites for all devices of the listener
   if(w.isVersionAtLeast('6.9'))w.CloudStorage.getItem('fav',(e,v)=>{if(e)return;if(v||!F.size){F=new Set((v||'').split(',').filter(Boolean));store(v||'');if(A.length&&!q&&!D.open){top0=ed?top0:S.scrollTop;draw()}}else w.CloudStorage.setItem('fav',[...F].join(','))})}
 tgReady();
+// Telegram keeps old copies of the page: move to the new version when there is one
+fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():V).then(v=>{v=v.trim();if(/^\d+$/.test(v)&&v!==V&&!location.search.includes('v='+v))location.replace('?v='+v+location.hash)}).catch(()=>{});
 const load=()=>fetch('mixes.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{const same=JSON.stringify(a)===JSON.stringify(A);A=a;for(const m of a)E[m.s]??=m.name||m.s;if(!same){top0=ed?top0:S.scrollTop;draw()}});
 load().catch(()=>{S.innerHTML='<p class="none">The mix list did not load. Check the connection and open the app again.</p>'});
 // left open in the background: pick up new mixes on return, unless a search is being typed
