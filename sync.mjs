@@ -99,6 +99,7 @@ async function tidyChat() {
   let n = 0, last, pin;
   while ((pin = (await call('getChat', { chat_id })).pinned_message)?.is_automatic_forward && pin.message_id !== last && n < 300) {
     await call('unpinChatMessage', { chat_id, message_id: last = pin.message_id });
+    console.log(`Unpinned in the comments chat: channel post ${pin.forward_origin?.message_id}`);
     n++; await sleep(PAUSE);
   }
   console.log(`Comments chat: unpinned ${n}, pin left: ${pin ? pin.is_automatic_forward ? 'automatic' : 'made by a person' : 'none'}`);
