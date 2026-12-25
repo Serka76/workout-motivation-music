@@ -61,6 +61,7 @@ async function fresh() {
       if (m && inChannel(m.chat)) await take(m, m.message_id, m.date);
       const r = u.message_reaction_count, mix = r && inChannel(r.chat) && mixes.find(x => x.post === r.message_id);
       if (mix) mix.likes = likes(r.reactions);
+      if (r) console.log(`Reactions on post ${r.message_id}: ${r.reactions.map(x => (x.type.emoji || x.type.type) + ' ' + x.total_count).join(', ') || 'none'}${mix ? '' : ' (not a mix)'}`);
       state.offset = u.update_id + 1;
     }
     if (updates.length < 100) break;
