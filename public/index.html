@@ -58,9 +58,10 @@ dialog a,dialog button{display:grid;place-items:center;min-height:50px;width:100
 <div id="t" role="status" hidden></div>
 <main id="s"><p class="none">Loading mixes</p></main>
 <script>
-const V='7'; // app version, the same number goes to version.txt
+const V='8'; // app version, the same number goes to version.txt
 const T=document.getElementById('t'),S=document.getElementById('s'),D=document.getElementById('d');
 const CH='https://t.me/WorkoutMotivationMusic'; // channel address: change it only here, the bot reads this line too
+const LIKES='https://mixes.sychev.guru/likes'; // address of the one-tap likes service, empty: a like is only a reaction in the channel
 const E={deep:'Deep Edition',special:'Special Edition',ghouse:'#GHouse Edition',alternative:'Alternative Edition',classic:'Workout Motivation',rap:'Rap Edition',flex:'Flex Edition',trance:'Trance Edition','russian-dance':'Russian Dance Edition',dubstep:'#DubStep Edition',retro:'Retro Edition'};
 let A=[],ed='',q='',top0=0,tg=null,tab='';
 const key=m=>m.s+'-'+m.n,store=v=>{try{if(v==null)return localStorage.getItem('fav');localStorage.setItem('fav',v)}catch{return null}};
@@ -73,13 +74,25 @@ const dur=m=>!m.min?'':(m.min>=60?Math.floor(m.min/60)+' h ':'')+(m.min%60?m.min
 const of=s=>A.filter(m=>m.s===s).sort((a,b)=>b.n-a.n);
 const img=(m,x='loading="lazy"')=>`<img src="covers/${encodeURIComponent(m.s+'-'+m.n)}.jpg" alt="" ${x}>`;
 const link=(m,c,t)=>`<a class="${c}" href="${m.post?CH+'/'+ +m.post:CH}" target="_blank" rel="noopener">${t}</a>`;
-const card=m=>`<div class="card">${link(m,'',`${img(m)}<span class="cap">${title(m)}<i>${dur(m)}</i></span>`)}<div class="act"><button data-like="${esc(key(m))}" aria-label="Like ${title(m)}, ${+m.likes||0} likes">${ICON.like}${+m.likes||''}</button><button data-fav="${esc(key(m))}" aria-pressed="${F.has(key(m))}" aria-label="Favorite ${title(m)}">${ICON.fav}</button></div></div>`;
-const rated=()=>A.filter(m=>m.likes>0).sort((a,b)=>b.likes-a.likes||b.n-a.n);
+const card=m=>`<div class="card">${link(m,'',`${img(m)}<span class="cap">${title(m)}<i>${dur(m)}</i></span>`)}<div class="act">${heart(m)}<button data-fav="${esc(key(m))}" aria-pressed="${F.has(key(m))}" aria-label="Favorite ${title(m)}">${ICON.fav}</button></div></div>`;
+// likes = reactions in the channel + one-tap likes from the app
+let L=null,M=new Set();
+const total=m=>(+m.likes||0)+(L?.[key(m)]||0),canLike=()=>!!(L&&tg?.initData);
+const rated=()=>A.filter(m=>total(m)>0).sort((a,b)=>total(b)-total(a)||b.n-a.n);
+async function likes(body){const r=await fetch(LIKES,{signal:AbortSignal.timeout(6000),...(body&&{method:'POST',body:JSON.stringify({initData:tg.initData,...body})})});if(!r.ok)throw Error(r.status);const j=await r.json();L=j.counts;if(j.mine)M=new Set(j.mine)}
+const showLikes=()=>document.querySelectorAll('[data-like]').forEach(x=>{const m=A.find(m=>key(m)===x.dataset.like);if(m)x.outerHTML=heart(m)});
+async function loadLikes(){if(!LIKES)return;try{await likes(tg?.initData&&{});if(tab==='top'&&!q&&!ed)draw();else showLikes()}catch{}} // no service: reactions still work
+const busy=new Set();
+async function like(m){const k=key(m);if(busy.has(k))return;busy.add(k);const on=!M.has(k),was=L[k]||0;
+  on?M.add(k):M.delete(k);L[k]=Math.max(0,was+(on?1:-1));showLikes();tg.HapticFeedback?.impactOccurred?.('light');
+  try{await likes({mix:k,on})}catch{on?M.delete(k):M.add(k);L[k]=was;note('The like was not saved. Try again in a minute.')}
+  busy.delete(k);showLikes()}
+const heart=m=>`<button data-like="${esc(key(m))}" ${canLike()?`aria-pressed="${M.has(key(m))}"`:''} aria-label="Like ${title(m)}, ${total(m)} likes">${ICON.like}${total(m)||''}</button>`;
 const favs=()=>[...F].reverse().map(k=>A.find(m=>key(m)===k)).filter(Boolean);
 const TABS=[['','All mixes'],['top','Top rated'],['fav','Favorites']];
 const find=()=>{const w=q.toLowerCase().replace(/vol\.?|[()]/g,' ').split(/\s+/).filter(Boolean);return A.filter(m=>w.every(x=>/^\d+$/.test(x)?m.n==x:title(m).replace('&#35;','#').toLowerCase().includes(x))).sort((a,b)=>b.n-a.n)};
 function body(){
-  if(tab&&!q.trim()){const r=tab==='top'?rated():favs();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:`<p class="none">${tab==='top'?'No likes yet. Open a mix in Telegram and add a reaction to its post, it counts here within about 20 minutes.':'Nothing saved yet. Tap the bookmark under a mix to keep it here.'}</p>`}
+  if(tab&&!q.trim()){const r=tab==='top'?rated():favs();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:`<p class="none">${tab==='top'?canLike()?'No likes yet. Tap the heart under a mix to give it the first one.':'No likes yet. Open a mix in Telegram and add a reaction to its post, it counts here within about 20 minutes.':'Nothing saved yet. Tap the bookmark under a mix to keep it here.'}</p>`}
   if(q.trim()){const r=find();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:'<p class="none">No mixes match this search. Try an edition and a number, such as Deep 12.</p>'}
   const m=A.reduce((a,b)=>(b.date||0)>(a.date||0)?b:a,of('deep')[0]||A[0]);
   return link(m,'lead',`${img(m,'')}<div><h2>${title(m)}</h2><b>Listen, ${dur(m)}</b></div>`)+Object.keys(E).filter(s=>of(s).length).map(s=>`<button class="sh" data-ed="${esc(s)}"><h2>${esc(E[s])}</h2><span>All ${of(s).length}</span></button><div class="row">${of(s).slice(0,8).map(card).join('')}</div>`).join('')}
@@ -94,7 +107,7 @@ document.addEventListener('click',e=>{
   else if(b?.matches('.back'))history.back();
   else if(b?.dataset.tab!=null){tab=b.dataset.tab;q='';top0=0;draw();document.querySelector('.tabs [aria-current]').focus({preventScroll:true})}
   else if(b?.dataset.fav){const k=b.dataset.fav;setFav(k);document.querySelectorAll(`[data-fav="${CSS.escape(k)}"]`).forEach(x=>x.setAttribute('aria-pressed',F.has(k)));note(F.has(k)?'Saved to Favorites':'Removed from Favorites')}
-  else if(b?.dataset.like){const m=A.find(m=>key(m)===b.dataset.like);D.innerHTML=`<h2 id="dt">Not liked yet: one step left</h2><p>Likes are reactions in the channel. Open the post of ${title(m)}, press and hold it, then choose a reaction. It counts here within about 20 minutes.</p>${link(m,'','Open the post')}<button data-x>Close</button>`;D.showModal()}
+  else if(b?.dataset.like){const m=A.find(m=>key(m)===b.dataset.like);if(canLike())return void like(m);D.innerHTML=`<h2 id="dt">Not liked yet: one step left</h2><p>Likes are reactions in the channel. Open the post of ${title(m)}, press and hold it, then choose a reaction. It counts here within about 20 minutes.</p>${link(m,'','Open the post')}<button data-x>Close</button>`;D.showModal()}
   else if(b&&'x'in b.dataset||e.target===D)D.close();
   if(a&&D.open)D.close();
   if(a&&tg){e.preventDefault();openPost(a.href)}});
@@ -122,7 +135,7 @@ tgReady();
 // Telegram keeps old copies of the page: move to the new version when there is one
 fetch('version.txt',{cache:'no-store'}).then(r=>r.ok?r.text():V).then(v=>{v=v.trim();if(/^\d+$/.test(v)&&v!==V&&!location.search.includes('v='+v))location.replace('?v='+v+location.hash)}).catch(()=>{});
 const load=()=>fetch('mixes.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{const same=JSON.stringify(a)===JSON.stringify(A);A=a;for(const m of a)E[m.s]??=m.name||m.s;if(!same){top0=ed?top0:S.scrollTop;draw()}});
-load().catch(()=>{S.innerHTML='<p class="none">The mix list did not load. Check the connection and open the app again.</p>'});
+load().then(loadLikes).catch(()=>{S.innerHTML='<p class="none">The mix list did not load. Check the connection and open the app again.</p>'});
 // left open in the background: pick up new mixes on return, unless a search is being typed
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ed&&!q)load().catch(()=>{})});
 </script></body></html>

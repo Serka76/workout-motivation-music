@@ -14,3 +14,9 @@
 
 Про удалённый пост Telegram боту не сообщает: такой микс надо убрать из `public/mixes.json` вручную.
 Проверка: `node --test test.mjs` (Node.js 22).
+
+## One-tap likes
+
+`likes/` is a small service that takes likes from the app: one per person per mix, checked by Telegram's signature.
+It needs no bot token and keeps no names. It runs in a container on the channel owner's NAS; its address is `LIKES` in `public/index.html`.
+The number under a mix is channel reactions plus these likes. If the service is down, the heart opens the post for a reaction instead.

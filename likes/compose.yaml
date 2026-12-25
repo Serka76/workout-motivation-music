@@ -1,0 +1,23 @@
+# One-tap likes for the Workout Motivation Music app. Holds no bot token and no names, only salted hashes.
+name: workout-likes
+services:
+  workout-likes:
+    image: node:22-alpine
+    container_name: workout-likes
+    restart: unless-stopped
+    command: node /app/server.mjs
+    user: "1026:100"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    ports: ["127.0.0.1:8390:8080"]
+    environment:
+      BOT_ID: "9060246860"
+      ORIGIN: https://serka76.github.io
+      LIST: https://serka76.github.io/workout-motivation-music/mixes.json
+    logging:
+      options: { max-size: "1m", max-file: "2" }
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./data:/data
