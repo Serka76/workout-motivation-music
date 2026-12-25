@@ -58,7 +58,7 @@ dialog a,dialog button{display:grid;place-items:center;min-height:50px;width:100
 <div id="t" role="status" hidden></div>
 <main id="s"><p class="none">Loading mixes</p></main>
 <script>
-const V='6'; // app version, the same number goes to version.txt
+const V='7'; // app version, the same number goes to version.txt
 const T=document.getElementById('t'),S=document.getElementById('s'),D=document.getElementById('d');
 const CH='https://t.me/WorkoutMotivationMusic'; // channel address: change it only here, the bot reads this line too
 const E={deep:'Deep Edition',special:'Special Edition',ghouse:'#GHouse Edition',alternative:'Alternative Edition',classic:'Workout Motivation',rap:'Rap Edition',flex:'Flex Edition',trance:'Trance Edition','russian-dance':'Russian Dance Edition',dubstep:'#DubStep Edition',retro:'Retro Edition'};
@@ -79,7 +79,7 @@ const favs=()=>[...F].reverse().map(k=>A.find(m=>key(m)===k)).filter(Boolean);
 const TABS=[['','All mixes'],['top','Top rated'],['fav','Favorites']];
 const find=()=>{const w=q.toLowerCase().replace(/vol\.?|[()]/g,' ').split(/\s+/).filter(Boolean);return A.filter(m=>w.every(x=>/^\d+$/.test(x)?m.n==x:title(m).replace('&#35;','#').toLowerCase().includes(x))).sort((a,b)=>b.n-a.n)};
 function body(){
-  if(tab&&!q.trim()){const r=tab==='top'?rated():favs();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:`<p class="none">${tab==='top'?'No likes yet. Tap the heart under a mix to give it the first one.':'Nothing saved yet. Tap the bookmark under a mix to keep it here.'}</p>`}
+  if(tab&&!q.trim()){const r=tab==='top'?rated():favs();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:`<p class="none">${tab==='top'?'No likes yet. Open a mix in Telegram and add a reaction to its post, it counts here within about 20 minutes.':'Nothing saved yet. Tap the bookmark under a mix to keep it here.'}</p>`}
   if(q.trim()){const r=find();return r.length?`<div class="grid">${r.map(card).join('')}</div>`:'<p class="none">No mixes match this search. Try an edition and a number, such as Deep 12.</p>'}
   const m=A.reduce((a,b)=>(b.date||0)>(a.date||0)?b:a,of('deep')[0]||A[0]);
   return link(m,'lead',`${img(m,'')}<div><h2>${title(m)}</h2><b>Listen, ${dur(m)}</b></div>`)+Object.keys(E).filter(s=>of(s).length).map(s=>`<button class="sh" data-ed="${esc(s)}"><h2>${esc(E[s])}</h2><span>All ${of(s).length}</span></button><div class="row">${of(s).slice(0,8).map(card).join('')}</div>`).join('')}
@@ -93,8 +93,8 @@ document.addEventListener('click',e=>{
   if(b?.dataset.ed){top0=S.scrollTop;ed=b.dataset.ed;history.pushState({ed},'');draw()}
   else if(b?.matches('.back'))history.back();
   else if(b?.dataset.tab!=null){tab=b.dataset.tab;q='';top0=0;draw();document.querySelector('.tabs [aria-current]').focus({preventScroll:true})}
-  else if(b?.dataset.fav){const k=b.dataset.fav;setFav(k);document.querySelectorAll(`[data-fav="${CSS.escape(k)}"]`).forEach(x=>x.setAttribute('aria-pressed',F.has(k)))}
-  else if(b?.dataset.like){const m=A.find(m=>key(m)===b.dataset.like);D.innerHTML=`<h2 id="dt">Like this mix</h2><p>Add a reaction to ${title(m)} in the Telegram channel. Reactions there make the rating here, it updates within about 20 minutes.</p>${link(m,'','Open in Telegram')}<button data-x>Close</button>`;D.showModal()}
+  else if(b?.dataset.fav){const k=b.dataset.fav;setFav(k);document.querySelectorAll(`[data-fav="${CSS.escape(k)}"]`).forEach(x=>x.setAttribute('aria-pressed',F.has(k)));note(F.has(k)?'Saved to Favorites':'Removed from Favorites')}
+  else if(b?.dataset.like){const m=A.find(m=>key(m)===b.dataset.like);D.innerHTML=`<h2 id="dt">Not liked yet: one step left</h2><p>Likes are reactions in the channel. Open the post of ${title(m)}, press and hold it, then choose a reaction. It counts here within about 20 minutes.</p>${link(m,'','Open the post')}<button data-x>Close</button>`;D.showModal()}
   else if(b&&'x'in b.dataset||e.target===D)D.close();
   if(a&&D.open)D.close();
   if(a&&tg){e.preventDefault();openPost(a.href)}});
@@ -106,7 +106,9 @@ function openPost(url){
   const here=()=>tg.isActive!==false&&!document.hidden;
   setTimeout(()=>{if(here())try{tg.close()}catch(x){step+=', close: '+(x.message||x)}},700);
   setTimeout(()=>{if(!here())return say('');say(`Telegram did not open the mix. <a href="${esc(url)}" data-plain>Open it here</a><small>App ${V}, ${esc(tg.platform)} ${esc(tg.version)}, ${esc(step)}</small>`)},2200)}
-function say(html){T.innerHTML=html;T.hidden=!html}
+let gone;
+function say(html){clearTimeout(gone);T.innerHTML=html;T.hidden=!html}
+function note(text){say(text);gone=setTimeout(()=>say(''),1800)}
 addEventListener('popstate',e=>{ed=e.state?.ed||'';if(A.length)draw()});
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('b').innerHTML=body()}});
 // a mix without a cover keeps a plain dark square
