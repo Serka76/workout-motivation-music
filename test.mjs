@@ -42,6 +42,7 @@ test('scan, new post, edit and a run that did not save, against a fake Telegram'
     if (m === 'setMyDescription' ) return ok(true);
     if (m === 'getChat') return ok(b.chat_id === -9 ? { pinned_message: pins.at(-1) } : { linked_chat_id: -9 });
     if (m === 'unpinChatMessage') { assert.equal(b.chat_id, -9); pins = pins.filter(x => x.message_id !== b.message_id); return ok(true); }
+    if (m === 'getWebhookInfo') return ok({ url: '', pending_update_count: 0 });
     if (m === 'getMe') return ok({ id: 1, username: 'TestBot' });
     if (m === 'getChatMember') return ok({ can_post_messages: rights, can_edit_messages: rights });
     if (m === 'sendMessage') { sent.push(b); return ok({ message_id: 500 }); }

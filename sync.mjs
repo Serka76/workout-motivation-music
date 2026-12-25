@@ -66,6 +66,8 @@ async function fresh() {
     }
     if (updates.length < 100) break;
   }
+  const w = await call('getWebhookInfo');
+  console.log(`Subscribed to: ${w.allowed_updates?.join(', ')}; waiting: ${w.pending_update_count}; webhook: ${w.url ? 'set' : 'none'}`);
   // GitHub stops a schedule in a repository with no activity for 60 days
   if (Date.now() - state.saved > 30 * 864e5) state.saved = Date.now();
   save();
@@ -96,8 +98,10 @@ async function scan(only) {
 async function tidyChat() {
   const chat_id = (await call('getChat', { chat_id: CHANNEL })).linked_chat_id;
   if (!chat_id) return;
+  // Telegram shows the bot older pins only a few seconds after the newer ones are gone, so ask again when it looks empty
+  const top = async () => { for (let i = 0; ; i++) { const p = (await call('getChat', { chat_id })).pinned_message; if (p || !n || i === 3) return p; await sleep(PAUSE * 4); } };
   let n = 0, last, pin;
-  while ((pin = (await call('getChat', { chat_id })).pinned_message)?.is_automatic_forward && pin.message_id !== last && n < 300) {
+  while ((pin = await top())?.is_automatic_forward && pin.message_id !== last && n < 300) {
     await call('unpinChatMessage', { chat_id, message_id: last = pin.message_id });
     console.log(`Unpinned in the comments chat: channel post ${pin.forward_origin?.message_id}`);
     n++; await sleep(PAUSE);
